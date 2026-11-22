@@ -59,3 +59,11 @@ Eval: `python -m evals.run_eval` (cần `LANGSMITH_API_KEY`).
 - Nếu không có `DATABASE_URL` thì dùng `InMemorySaver`. Nếu không có Tavily, Neo4j hoặc MCP thì agent tương ứng tự bỏ qua.
 - Đổi model qua `LLM_MODEL` / `FAST_LLM_MODEL` (định dạng `provider:model`).
 - Trên Windows, `run.py` dùng `SelectorEventLoop` vì psycopg async cần nó.
+
+## Chạy miễn phí 100%
+
+- LLM + embedding: [Ollama](https://ollama.com) chạy local. Tải model:
+  `ollama pull qwen2.5:7b && ollama pull qwen2.5:3b && ollama pull qwen2.5vl:7b && ollama pull nomic-embed-text`
+- Web search: DuckDuckGo (không cần API key). Muốn dùng Tavily: `SEARCH_PROVIDER=tavily` + `TAVILY_API_KEY`.
+- Postgres/pgvector, Neo4j: self-host qua docker-compose. LangSmith tắt mặc định (prompt dùng bản local).
+- Đổi model embedding thì phải chạy lại `python -m scripts.ingest`.

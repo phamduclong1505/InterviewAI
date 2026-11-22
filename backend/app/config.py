@@ -3,9 +3,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-LLM_MODEL = os.getenv("LLM_MODEL", "anthropic:claude-sonnet-5-5")
-FAST_LLM_MODEL = os.getenv("FAST_LLM_MODEL", "anthropic:claude-haiku-5-5")
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "openai:text-embedding-3-small")
+LLM_MODEL = os.getenv("LLM_MODEL", "ollama:qwen2.5:7b")
+FAST_LLM_MODEL = os.getenv("FAST_LLM_MODEL", "ollama:qwen2.5:3b")
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "ollama:nomic-embed-text")
+VISION_LLM_MODEL = os.getenv("VISION_LLM_MODEL", "ollama:qwen2.5vl:7b")
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+SEARCH_PROVIDER = os.getenv("SEARCH_PROVIDER", "duckduckgo")  # duckduckgo (free) | tavily
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 NEO4J_URI = os.getenv("NEO4J_URI", "")
 NEO4J_USERNAME = os.getenv("NEO4J_USERNAME", "neo4j")

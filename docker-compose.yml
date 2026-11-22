@@ -13,13 +13,19 @@ services:
       NEO4J_AUTH: neo4j/devdocs123
       NEO4J_PLUGINS: '["apoc"]'
     ports: ["7474:7474", "7687:7687"]
+  ollama:
+    image: ollama/ollama
+    ports: ["11434:11434"]
+    volumes: [ollama:/root/.ollama]
   backend:
     build: ./backend
     env_file: ./backend/.env
     environment:
       DATABASE_URL: postgresql://devdocs:devdocs@postgres:5432/devdocs
       NEO4J_URI: bolt://neo4j:7687
+      OLLAMA_BASE_URL: http://ollama:11434
     ports: ["8000:8000"]
-    depends_on: [postgres, neo4j]
+    depends_on: [postgres, neo4j, ollama]
 volumes:
   pgdata:
+  ollama:

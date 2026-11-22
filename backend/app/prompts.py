@@ -21,6 +21,9 @@ LOCAL = {
 
 @lru_cache
 def get_prompt(name: str) -> ChatPromptTemplate:
+    import os
+    if not os.getenv("LANGSMITH_API_KEY"):
+        return ChatPromptTemplate.from_messages(LOCAL[name])
     try:
         from langsmith import Client
         return Client().pull_prompt(name)

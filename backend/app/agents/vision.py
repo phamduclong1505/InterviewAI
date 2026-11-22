@@ -16,4 +16,4 @@ async def describe_image(url: str, question: str) -> str:
                                  f"liên quan tới câu hỏi: {question}"},
         _image_block(url),
     ])
-    return text_of(await get_llm().ainvoke([msg]))
+    return text_of(await get_llm(vision=True).ainvoke([msg]))
