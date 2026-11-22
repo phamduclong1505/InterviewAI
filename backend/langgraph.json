@@ -1,0 +1,5 @@
+{
+  "dependencies": ["."],
+  "graphs": { "devdocs": "./app/graph.py:graph_for_server" },
+  "env": ".env"
+}
