@@ -43,9 +43,32 @@ cd ../frontend
 npm install && npm run dev    # http://localhost:5173
 ```
 
-Hoặc chạy tất cả bằng `docker compose up --build`. Có thể dùng LangGraph Server thay cho FastAPI: `langgraph dev` (đọc `langgraph.json`).
+Hoặc chạy tất cả bằng `docker compose up --build` (xem mục Deploy). Có thể dùng LangGraph Server thay cho FastAPI: `langgraph dev` (đọc `langgraph.json`).
 
 Eval: `python -m evals.run_eval` (cần `LANGSMITH_API_KEY`).
+
+## Deploy (VPS + Docker Compose)
+
+Nginx (service `web`) phục vụ `frontend/dist` và chuyển `/api/*` sang backend (đã tắt buffering để SSE chạy được). Cấu hình nằm trong `nginx.conf`.
+
+```bash
+# Trên VPS (≥ 4GB RAM), đã cài Docker: curl -fsSL https://get.docker.com | sh
+git clone <repo> app && cd app
+cp backend/.env.example backend/.env      # điền key / cấu hình model
+cd frontend && npm ci && npm run build && cd ..
+docker compose up -d --build
+docker compose exec backend python scripts/seed_sql.py
+docker compose exec backend python -m scripts.ingest
+# Mở http://<IP-VPS>
+```
+
+- Ollama chạy trên máy host: backend kết nối qua `OLLAMA_HOST=http://host.docker.internal:11434`. Trên Linux phải cho Ollama lắng nghe mọi địa chỉ (`OLLAMA_HOST=0.0.0.0`).
+- Cập nhật code: `git pull && (cd frontend && npm run build) && docker compose up -d --build`.
+- Bảo mật khi public:
+  - Đổi mật khẩu Postgres và Neo4j.
+  - Bỏ `ports` của `postgres`, `neo4j` và `backend` (chỉ mở cổng 80/443).
+  - Thêm HTTPS (Certbot hoặc Caddy).
+  - Giới hạn `allow_origins` trong `backend/app/main.py`.
 
 ## API
 

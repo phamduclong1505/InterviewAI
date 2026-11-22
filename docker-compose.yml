@@ -13,19 +13,22 @@ services:
       NEO4J_AUTH: neo4j/devdocs123
       NEO4J_PLUGINS: '["apoc"]'
     ports: ["7474:7474", "7687:7687"]
-  ollama:
-    image: ollama/ollama
-    ports: ["11434:11434"]
-    volumes: [ollama:/root/.ollama]
   backend:
     build: ./backend
     env_file: ./backend/.env
     environment:
       DATABASE_URL: postgresql://devdocs:devdocs@postgres:5432/devdocs
       NEO4J_URI: bolt://neo4j:7687
-      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_HOST: http://host.docker.internal:11434   # Ollama chạy trên máy host
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["8000:8000"]
-    depends_on: [postgres, neo4j, ollama]
+    depends_on: [postgres, neo4j]
+  web:
+    image: nginx:alpine
+    ports: ["80:80"]
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [backend]
 volumes:
   pgdata:
-  ollama:
