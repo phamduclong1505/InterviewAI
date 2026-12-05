@@ -12,3 +12,4 @@ ddgs>=9.0
 langchain-mcp-adapters>=0.1
 langgraph>=0.6
 langsmith>=0.2
+numpy>=1.26

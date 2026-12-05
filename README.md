@@ -29,7 +29,7 @@ guard ─┬─ setup:     [cv_agent · jd_agent · company_agent] (song song) �
 
 ```bash
 # 1. Model (Ollama)
-ollama pull qwen2.5:7b && ollama pull qwen2.5:3b && ollama pull nomic-embed-text
+ollama pull qwen2.5:3b && ollama pull nomic-embed-text
 
 # 2. Backend
 cd backend
