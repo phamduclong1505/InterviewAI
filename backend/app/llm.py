@@ -9,9 +9,9 @@ def _extra(model: str) -> dict:
 
 
 @lru_cache
-def get_llm(fast: bool = False, vision: bool = False):
-    model = config.VISION_LLM_MODEL if vision else (config.FAST_LLM_MODEL if fast else config.LLM_MODEL)
-    return init_chat_model(model, temperature=0, **_extra(model))
+def get_llm(fast: bool = False, temperature: float = 0):
+    model = config.FAST_LLM_MODEL if fast else config.LLM_MODEL
+    return init_chat_model(model, temperature=temperature, **_extra(model))
 
 
 @lru_cache

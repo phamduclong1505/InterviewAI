@@ -1,17 +1,33 @@
-from functools import lru_cache
+"""Bộ câu hỏi phỏng vấn (demo_data/questions.md) nạp vào vector store in-memory khi cần lần đầu."""
+import asyncio
+import re
+from langchain_core.documents import Document
+from langchain_core.vectorstores import InMemoryVectorStore
 from .. import config
 from ..llm import get_embeddings
 
-
-@lru_cache
-def get_vectorstore():
-    from langchain_postgres import PGVector
-    url = config.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
-    return PGVector(embeddings=get_embeddings(), collection_name=config.VECTOR_COLLECTION,
-                    connection=url, use_jsonb=True)
+_store: InMemoryVectorStore | None = None
+_lock = asyncio.Lock()
 
 
-@lru_cache
-def get_graph_db():
-    from langchain_neo4j import Neo4jGraph
-    return Neo4jGraph(url=config.NEO4J_URI, username=config.NEO4J_USERNAME, password=config.NEO4J_PASSWORD)
+def parse_bank(path: str = config.QUESTION_BANK) -> list[Document]:
+    """Mỗi mục '## [chủ đề] câu hỏi' + các ý chính là một Document."""
+    text = open(path, encoding="utf-8").read()
+    docs = []
+    for i, block in enumerate(re.split(r"^## ", text, flags=re.M)[1:]):
+        head, _, body = block.partition("\n")
+        m = re.match(r"\[(.+?)\]\s*(.+)", head.strip())
+        topic, question = (m.group(1), m.group(2)) if m else ("Khác", head.strip())
+        docs.append(Document(page_content=f"Câu hỏi: {question}\nÝ chính:\n{body.strip()}",
+                             metadata={"source": f"question_bank#{i + 1}", "topic": topic, "question": question}))
+    return docs
+
+
+async def get_store() -> InMemoryVectorStore:
+    global _store
+    async with _lock:
+        if _store is None:
+            store = InMemoryVectorStore(get_embeddings())
+            await store.aadd_documents(parse_bank())
+            _store = store
+    return _store

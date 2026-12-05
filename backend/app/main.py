@@ -1,172 +1,145 @@
-"""FastAPI server: hàng đợi tác vụ bất đồng bộ, SSE streaming, HITL resume, time-travel."""
+"""FastAPI server: mỗi tin nhắn là một lần chạy graph trên thread của phiên; tiến trình và token qua SSE."""
 import asyncio
+import io
+import json
 import uuid
-from contextlib import asynccontextmanager, AsyncExitStack
-from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
-from langgraph.types import Command
+from langgraph.checkpoint.memory import InMemorySaver
 from . import config
-from .graph import build_graph, to_json
+from .graph import STREAM_TAG, build_graph, to_json
 from .llm import text_of
+from .agents import mcp_tools
 
-STREAM_NODES = {"writer"}  # node stream token lên UI
+PROGRESS = {  # nhãn tiến trình hiển thị trên UI
+    "guard": "Kiểm tra an toàn", "cv_agent": "Phân tích CV", "jd_agent": "Phân tích JD + tìm câu hỏi (CRAG)",
+    "company_agent": "Tìm thông tin công ty (web)", "planner": "Lập kế hoạch phỏng vấn", "ask": "Đặt câu hỏi",
+    "classify": "Hiểu tin nhắn", "grade": "Chấm điểm", "followup": "Hỏi đào sâu", "advance": "Chuyển câu",
+    "regrade": "Xem xét phản biện", "explain": "Giải thích câu hỏi", "warn": "Cảnh báo",
+    "report": "Viết báo cáo", "save": "Lưu báo cáo (MCP)", "finished": "Kết thúc",
+}
+
+
+def public(values: dict) -> dict:
+    """Phần state gửi cho UI."""
+    return {"phase": values.get("phase"), "plan": values.get("plan", []), "idx": values.get("idx", 0),
+            "records": [{k: r[k] for k in ("topic", "question", "score")} for r in values.get("records", [])],
+            "messages": values.get("messages", []), "flags": values.get("flags", []),
+            "report": values.get("report", ""), "saved_to": values.get("saved_to")}
 
 
 class RunManager:
-    """Hàng đợi tác vụ: mỗi run chạy trong background task, đẩy event vào Queue để SSE đọc."""
+    """Mỗi lần chạy là một background task, đẩy event vào Queue để SSE đọc."""
 
-    def __init__(self, graph, max_concurrency: int = 4):
+    def __init__(self, graph):
         self.graph = graph
         self.queues: dict[str, asyncio.Queue] = {}
         self.tasks: dict[str, asyncio.Task] = {}
-        self.sem = asyncio.Semaphore(max_concurrency)
 
-    def submit(self, thread_id: str, payload, config: dict):
-        if (t := self.tasks.get(thread_id)) and not t.done():
-            raise HTTPException(409, "Thread đang chạy")
-        self.queues[thread_id] = asyncio.Queue()
-        self.tasks[thread_id] = asyncio.create_task(self._run(thread_id, payload, config))
+    def busy(self, sid: str) -> bool:
+        return bool((t := self.tasks.get(sid)) and not t.done())
 
-    async def _run(self, thread_id, payload, cfg):
-        q = self.queues[thread_id]
-        put = q.put_nowait
-        async with self.sem:
-            put({"event": "status", "data": {"status": "running"}})
-            try:
-                async for mode, chunk in self.graph.astream(payload, cfg, stream_mode=["updates", "messages"]):
-                    if mode == "messages":
-                        msg, meta = chunk
-                        if meta.get("langgraph_node") in STREAM_NODES and (t := text_of(msg)):
-                            put({"event": "token", "data": {"text": t}})
-                    else:
-                        for node, upd in chunk.items():
-                            if node == "__interrupt__":
-                                put({"event": "interrupt", "data": upd[0].value})
-                            else:
-                                put({"event": "node", "data": {"node": node, "update": _summ(upd)}})
-                state = await self.graph.aget_state(cfg)
-                if not state.next:
-                    put({"event": "done", "data": {"report": state.values.get("report", ""),
-                                                   "cached": state.values.get("cached", False),
-                                                   "flags": state.values.get("flags", [])}})
-            except Exception as e:
-                put({"event": "error", "data": {"message": str(e)}})
-            finally:
-                put(None)
+    def submit(self, sid: str, payload: dict):
+        if self.busy(sid):
+            raise HTTPException(409, "Phiên đang xử lý, đợi một chút")
+        self.queues[sid] = asyncio.Queue()
+        self.tasks[sid] = asyncio.create_task(self._run(sid, payload))
 
-    async def stream(self, thread_id: str):
-        q = self.queues.get(thread_id)
+    async def _run(self, sid: str, payload: dict):
+        put = self.queues[sid].put_nowait
+        cfg = {"configurable": {"thread_id": sid}, "recursion_limit": 50,
+               "run_name": "interview-coach", "metadata": {"session_id": sid}}
+        try:
+            async for mode, chunk in self.graph.astream(payload, cfg, stream_mode=["updates", "messages"]):
+                if mode == "messages":
+                    msg, meta = chunk
+                    if STREAM_TAG in (meta.get("tags") or []) and (t := text_of(msg)):
+                        put({"event": "token", "data": {"node": meta.get("langgraph_node"), "text": t}})
+                else:
+                    for node in chunk:
+                        if node in PROGRESS:
+                            put({"event": "node", "data": {"node": node, "label": PROGRESS[node]}})
+            state = await self.graph.aget_state(cfg)
+            put({"event": "done", "data": public(state.values)})
+        except Exception as e:
+            put({"event": "error", "data": {"message": str(e)}})
+        finally:
+            put(None)
+
+    async def stream(self, sid: str):
+        q = self.queues.get(sid)
         if not q:
-            raise HTTPException(404, "Không có run nào cho thread này")
+            raise HTTPException(404, "Không có lượt chạy nào cho phiên này")
         while (item := await q.get()) is not None:
             yield {"event": item["event"], "data": to_json(item["data"])}
 
 
-def _summ(upd):
-    if not isinstance(upd, dict):
-        return str(upd)[:300]
-    out = {}
-    for k, v in upd.items():
-        if k == "findings":
-            out[k] = [{"agent": f["agent"], "task": f["task"], "preview": f["content"][:300],
-                       "sources": f["sources"]} for f in v]
-        elif k == "report":
-            out[k] = (v or "")[:200]
-        else:
-            out[k] = v
-    return out
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with AsyncExitStack() as stack:
-        if config.DATABASE_URL:
-            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-            saver = await stack.enter_async_context(AsyncPostgresSaver.from_conn_string(config.DATABASE_URL))
-            await saver.setup()
-        else:
-            from langgraph.checkpoint.memory import InMemorySaver
-            saver = InMemorySaver()
-        app.state.graph = build_graph().compile(checkpointer=saver)
-        app.state.runs = RunManager(app.state.graph)
-        yield
+    app.state.graph = build_graph().compile(checkpointer=InMemorySaver())
+    app.state.runs = RunManager(app.state.graph)
+    yield
 
 
-app = FastAPI(title="DevDocs Copilot", lifespan=lifespan)
+app = FastAPI(title="Interview Coach", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
-def cfg(thread_id: str, checkpoint_id: str | None = None):
-    c = {"configurable": {"thread_id": thread_id}, "recursion_limit": 60,
-         "run_name": "devdocs-copilot", "metadata": {"thread_id": thread_id}}
-    if checkpoint_id:
-        c["configurable"]["checkpoint_id"] = checkpoint_id
-    return c
+def _cfg(sid: str) -> dict:
+    return {"configurable": {"thread_id": sid}}
 
 
-class AskIn(BaseModel):
-    question: str
-    image_url: str | None = None
+def _read_upload(name: str, data: bytes) -> str:
+    if name.lower().endswith(".pdf"):
+        from pypdf import PdfReader
+        return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages)
+    return data.decode("utf-8", errors="ignore")
 
 
-class ResumeIn(BaseModel):
-    action: str = "approve"  # approve | reject
-    plan: list[dict] | None = None
+@app.get("/demo")
+async def demo():
+    with open(f"{config.DEMO_DIR}/demo.json", encoding="utf-8") as f:
+        return json.load(f)
 
 
-class ReplayIn(BaseModel):
-    checkpoint_id: str
-    update: dict | None = None  # sửa state trước khi chạy lại (fork)
+@app.post("/sessions")
+async def create_session(jd: str = Form(...), company: str = Form(""), cv_text: str = Form(""),
+                         cv_file: UploadFile | None = File(None)):
+    cv = cv_text
+    if cv_file is not None and cv_file.filename:
+        data = await cv_file.read()
+        if len(data) > 5 * 1024 * 1024:
+            raise HTTPException(413, "CV tối đa 5 MB")
+        cv = _read_upload(cv_file.filename, data)
+    if not cv.strip() or not jd.strip():
+        raise HTTPException(400, "Cần CV và JD")
+    sid = str(uuid.uuid4())
+    app.state.runs.submit(sid, {"cv": cv[:20000], "jd": jd[:8000], "company": company[:200], "phase": "setup"})
+    return {"session_id": sid}
 
 
-@app.post("/runs")
-async def create_run(body: AskIn):
-    thread_id = str(uuid.uuid4())
-    app.state.runs.submit(thread_id, {"question": body.question, "image_url": body.image_url}, cfg(thread_id))
-    return {"thread_id": thread_id}
+class MessageIn(BaseModel):
+    text: str
 
 
-@app.get("/runs/{thread_id}/stream")
-async def stream_run(thread_id: str):
-    return EventSourceResponse(app.state.runs.stream(thread_id))
-
-
-@app.post("/runs/{thread_id}/resume")
-async def resume(thread_id: str, body: ResumeIn):
-    app.state.runs.submit(thread_id, Command(resume=body.model_dump()), cfg(thread_id))
+@app.post("/sessions/{sid}/message")
+async def send_message(sid: str, body: MessageIn):
+    if not body.text.strip():
+        raise HTTPException(400, "Tin nhắn trống")
+    if not (await app.state.graph.aget_state(_cfg(sid))).values:
+        raise HTTPException(404, "Không tìm thấy phiên")
+    app.state.runs.submit(sid, {"message": body.text[:5000]})
     return {"ok": True}
 
 
-@app.get("/threads/{thread_id}/state")
-async def get_state(thread_id: str):
-    s = await app.state.graph.aget_state(cfg(thread_id))
-    return {"values": s.values, "next": list(s.next)}
+@app.get("/sessions/{sid}/stream")
+async def stream(sid: str):
+    return EventSourceResponse(app.state.runs.stream(sid))
 
 
-@app.get("/threads/{thread_id}/history")
-async def history(thread_id: str):
-    out = []
-    async for s in app.state.graph.aget_state_history(cfg(thread_id)):
-        out.append({"checkpoint_id": s.config["configurable"]["checkpoint_id"],
-                    "next": list(s.next), "step": s.metadata.get("step"),
-                    "created_at": s.created_at,
-                    "has_report": bool(s.values.get("report"))})
-    return out
-
-
-@app.post("/threads/{thread_id}/replay")
-async def replay(thread_id: str, body: ReplayIn):
-    """Time-travel: chạy lại từ một checkpoint cũ (có thể sửa state để fork)."""
-    c = cfg(thread_id, body.checkpoint_id)
-    if body.update:
-        c = await app.state.graph.aupdate_state(c, body.update)
-        c["recursion_limit"] = 60
-    app.state.runs.submit(thread_id, None, c)
-    return {"ok": True}
-
-
-@app.get("/health")
-async def health():
-    return {"ok": True}
+@app.get("/history")
+async def history():
+    return await mcp_tools.load_history()

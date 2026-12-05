@@ -1,0 +1,15 @@
+{
+  "jds": [
+    {
+      "id": "ai-engineer-junior",
+      "title": "AI Engineer (Junior)",
+      "text": "Vị trí: AI Engineer (Junior)\nMô tả: Xây dựng ứng dụng dựa trên LLM cho sản phẩm nội bộ: chatbot hỏi đáp tài liệu, trợ lý tự động hóa quy trình.\nYêu cầu:\n- Python thành thạo, biết FastAPI, async.\n- Hiểu Transformer, LLM, prompt engineering.\n- Đã làm RAG: chunking, embedding, vector database, đánh giá chất lượng truy hồi.\n- Biết LangChain/LangGraph hoặc framework agent tương tự; function calling.\n- Biết đánh giá ứng dụng LLM, xử lý hallucination, prompt injection.\nƯu tiên: có dự án cá nhân về agent, từng deploy bằng Docker."
+    },
+    {
+      "id": "ml-engineer",
+      "title": "Machine Learning Engineer",
+      "text": "Vị trí: Machine Learning Engineer\nMô tả: Phát triển và vận hành mô hình dự đoán (phân loại, gợi ý) trên dữ liệu lớn.\nYêu cầu:\n- Nắm vững ML cơ bản: overfitting, bias-variance, metric đánh giá, dữ liệu mất cân bằng.\n- Deep learning với PyTorch: CNN/RNN/Transformer, normalization, regularization.\n- Kinh nghiệm đưa model lên production: API phục vụ model, theo dõi drift, retrain.\n- Python, SQL, Docker.\nƯu tiên: từng fine-tune mô hình ngôn ngữ, biết LoRA."
+    }
+  ],
+  "sample_cv": "NGUYỄN VĂN A – AI Engineer\nEmail: a.nguyen@example.com | SĐT: 0901 234 567\n\nHỌC VẤN\nCử nhân Khoa học Máy tính, 2024.\n\nKỸ NĂNG\nPython, FastAPI, asyncio, PyTorch, scikit-learn, LangChain, LangGraph, PostgreSQL/pgvector, Docker, React cơ bản.\n\nDỰ ÁN\n1. DevDocs Copilot (2025) – trợ lý nghiên cứu tài liệu kỹ thuật, multi-agent bằng LangGraph.\n   - Corrective RAG: chấm độ liên quan tài liệu, viết lại query, fallback web search.\n   - Streaming SSE, guardrails chống prompt injection và ẩn PII.\n   - Chạy local bằng Ollama (qwen2.5), eval bằng LangSmith.\n2. Phân loại cảm xúc bình luận sản phẩm (2024) – fine-tune PhoBERT, F1 0.89, dữ liệu mất cân bằng xử lý bằng class weight.\n3. Dự báo doanh số cửa hàng (đồ án) – XGBoost, feature thời gian, chia train/test theo thời gian.\n\nKINH NGHIỆM\nThực tập AI tại công ty phần mềm (6 tháng): viết API FastAPI phục vụ model phân loại, đóng gói Docker."
+}

@@ -1,42 +1,19 @@
-"""Web search (mặc định DuckDuckGo - miễn phí, không cần key) + guardrail injection."""
+"""Web search bằng DuckDuckGo (miễn phí, không cần key) + lọc injection, ẩn PII."""
 import asyncio
-from .. import config
-from ..guardrails import detect_injection, mask_pii
+from ..guardrails import heuristic_injection, mask_pii
 
 
-def _ddg(query: str, k: int, images: bool) -> dict:
+def _ddg(query: str, k: int) -> list[dict]:
     from ddgs import DDGS
     with DDGS() as d:
-        results = [{"url": r["href"], "content": r.get("body", "")} for r in d.text(query, max_results=k)]
-        imgs = []
-        if images:
-            try:
-                imgs = [i["image"] for i in d.images(query, max_results=2)]
-            except Exception:
-                pass
-    return {"results": results, "images": imgs}
+        return [{"url": r["href"], "content": r.get("body", "")} for r in d.text(query, max_results=k)]
 
 
-async def _search(query: str, k: int, images: bool) -> dict:
-    if config.SEARCH_PROVIDER == "tavily" and config.TAVILY_API_KEY:
-        from langchain_tavily import TavilySearch
-        return await TavilySearch(max_results=k, include_images=images).ainvoke({"query": query})
+async def web_search(query: str, k: int = 5) -> list[dict]:
+    """Trả về list {url, content}; kết quả chứa prompt injection bị loại."""
     try:
-        return await asyncio.to_thread(_ddg, query, k, images)
+        results = await asyncio.to_thread(_ddg, query, k)
     except Exception:
-        return {"results": [], "images": []}
-
-
-async def web_search(query: str, k: int = 5, images: bool = False) -> list[dict]:
-    """Trả về list {url, content, blocked?}. Nếu images=True, phần tử cuối là {"images": [...]}."""
-    res = await _search(query, k, images)
-    out = []
-    for r in res.get("results", []):
-        content = r.get("content", "")
-        if await detect_injection(content, use_llm=False):
-            out.append({"url": r["url"], "content": "[Đã chặn: nội dung chứa prompt injection]", "blocked": True})
-            continue
-        out.append({"url": r["url"], "content": mask_pii(content)})
-    if images:
-        out.append({"images": res.get("images", [])[:2]})
-    return out
+        return []
+    return [{"url": r["url"], "content": mask_pii(r["content"])}
+            for r in results if not heuristic_injection(r["content"])]
