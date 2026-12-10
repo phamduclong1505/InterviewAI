@@ -1,4 +1,4 @@
-"""Interview Coach: multi-agent phỏng vấn thử vị trí AI.
+"""InterviewAI: multi-agent phỏng vấn thử vị trí AI.
 
 Mỗi tin nhắn của người dùng là một lần chạy graph trên cùng thread (checkpointer giữ state).
 

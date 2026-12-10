@@ -51,7 +51,7 @@ function Setup({ onStart }) {
 
   return (
     <div className="app setup">
-      <header><h1>🎤 Interview Coach</h1><span className="muted">Luyện phỏng vấn vị trí AI</span></header>
+      <header><h1>🎤 InterviewAI</h1><span className="muted">Luyện phỏng vấn vị trí AI</span></header>
       <form className="card grid" onSubmit={start}>
         <label>Vị trí (JD)
           <select value={jdId} onChange={(e) => pickJd(e.target.value)}>

@@ -1,4 +1,4 @@
-# Interview Coach
+# InterviewAI
 
 Luyện phỏng vấn thử vị trí AI/ML. Bạn đưa CV và mô tả công việc (JD); hệ thống phân tích, lập kế hoạch câu hỏi, phỏng vấn qua chat, chấm điểm từng câu kèm gợi ý, rồi viết báo cáo tổng kết. Chạy hoàn toàn local bằng Ollama.
 

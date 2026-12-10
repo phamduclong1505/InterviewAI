@@ -51,7 +51,7 @@ class RunManager:
     async def _run(self, sid: str, payload: dict):
         put = self.queues[sid].put_nowait
         cfg = {"configurable": {"thread_id": sid}, "recursion_limit": 50,
-               "run_name": "interview-coach", "metadata": {"session_id": sid}}
+               "run_name": "interviewai", "metadata": {"session_id": sid}}
         try:
             async for mode, chunk in self.graph.astream(payload, cfg, stream_mode=["updates", "messages"]):
                 if mode == "messages":
@@ -84,7 +84,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Interview Coach", lifespan=lifespan)
+app = FastAPI(title="InterviewAI", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
