@@ -15,7 +15,7 @@ from langgraph.graph import StateGraph, START, END
 from . import config
 from .state import State, InterviewPlan
 from .llm import get_llm, text_of
-from .prompts import get_prompt
+from .prompts import build_messages
 from .guardrails import mask_pii, heuristic_injection, detect_manipulation, wrap_untrusted, check_report
 from .rag.store import search
 
@@ -76,10 +76,9 @@ async def planner(state: State):
     n = config.NUM_QUESTIONS
     cands = state.get("candidates", [])
     try:
-        chain = get_prompt("interview-planner") | get_llm().with_structured_output(InterviewPlan)
-        plan = await chain.ainvoke({
-            "n": n, "notes": state.get("notes", ""),
-            "candidates": "\n".join(f"- [{c['topic']}] {c['question']}" for c in cands) or "(không có)"})
+        plan = await get_llm().with_structured_output(InterviewPlan).ainvoke(build_messages(
+            "interview-planner", n=n, notes=state.get("notes", ""),
+            candidates="\n".join(f"- [{c['topic']}] {c['question']}" for c in cands) or "(không có)"))
         questions = [q.model_dump() for q in plan.questions][:n]
     except Exception:
         questions = []
@@ -95,9 +94,9 @@ async def ask(state: State):
     q = plan[i]
     intro = ("Đây là câu đầu tiên: hãy chào ứng viên một câu ngắn, giới thiệu buổi phỏng vấn có "
              f"{len(plan)} câu, rồi hỏi. " if i == 0 and not state.get("records") else "")
-    msg = await (get_prompt("interviewer") | get_llm(temperature=0.3)).ainvoke(
-        {"instruction": f"{intro}Câu {i + 1}/{len(plan)}, chủ đề {q['topic']}. "
-                        f"Hỏi ứng viên câu sau (có thể diễn đạt lại tự nhiên): {q['question']}"}, STREAM)
+    msg = await get_llm(temperature=0.3).ainvoke(build_messages(
+        "interviewer", instruction=f"{intro}Câu {i + 1}/{len(plan)}, chủ đề {q['topic']}. "
+                                   f"Hỏi ứng viên câu sau (có thể diễn đạt lại tự nhiên): {q['question']}"), STREAM)
     text = text_of(msg).strip()
     return {"current_q": text, "messages": _say("question", text)}
 
@@ -118,8 +117,8 @@ async def _reference(question: str) -> str:
 
 
 async def _grade(question: str, answer: str) -> tuple[int, str]:
-    msg = await (get_prompt("grader") | get_llm()).ainvoke(
-        {"question": question, "reference": await _reference(question), "answer": answer}, STREAM)
+    msg = await get_llm().ainvoke(build_messages(
+        "grader", question=question, reference=await _reference(question), answer=answer), STREAM)
     text = text_of(msg).strip()
     m = re.search(r"Điểm:\s*\**\s*([1-5])", text)
     return (int(m.group(1)) if m else 3), text
@@ -145,8 +144,8 @@ async def report(state: State):
     recs = state.get("records", [])
     rec_text = "\n\n".join(f"Câu {i + 1} [{r['topic']}] {r['question']}\nĐiểm: {r['score']}/5\n"
                            f"Nhận xét: {r['feedback'][:600]}" for i, r in enumerate(recs)) or "(chưa trả lời câu nào)"
-    msg = await (get_prompt("reporter") | get_llm()).ainvoke(
-        {"notes": state.get("notes", ""), "records": rec_text}, STREAM)
+    msg = await get_llm().ainvoke(build_messages(
+        "reporter", notes=state.get("notes", ""), records=rec_text), STREAM)
     text = mask_pii(text_of(msg).strip())
     return {"report": text, "flags": state.get("flags", []) + check_report(text),
             "phase": "done", "messages": _say("report", text)}

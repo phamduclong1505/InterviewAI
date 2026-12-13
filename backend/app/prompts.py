@@ -1,6 +1,5 @@
-"""Prompt của các agent."""
-from functools import lru_cache
-from langchain_core.prompts import ChatPromptTemplate
+"""Prompt của các bước: mỗi prompt là cặp (system, human) với chỗ trống {tên}."""
+from langchain_core.messages import HumanMessage, SystemMessage
 
 PROMPTS = {
     "interview-planner": [
@@ -36,6 +35,7 @@ PROMPTS = {
 }
 
 
-@lru_cache
-def get_prompt(name: str) -> ChatPromptTemplate:
-    return ChatPromptTemplate.from_messages(PROMPTS[name])
+def build_messages(name: str, **values) -> list:
+    """Điền giá trị vào prompt, trả về danh sách message để gọi thẳng model.ainvoke(...)."""
+    (_, system), (_, human) = PROMPTS[name]
+    return [SystemMessage(system.format(**values)), HumanMessage(human.format(**values))]
