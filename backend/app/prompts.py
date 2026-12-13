@@ -7,8 +7,7 @@ PROMPTS = {
         ("system", "Bạn là trưởng nhóm tuyển dụng AI. Lập kế hoạch phỏng vấn gồm đúng {n} câu, viết bằng tiếng Việt, "
          "tăng dần độ khó. Cơ cấu: phần lớn là câu kỹ thuật bám yêu cầu JD (ưu tiên chọn/biến tấu từ danh sách câu hỏi gợi ý), "
          "1 câu hỏi sâu về một dự án cụ thể trong CV, câu cuối là câu hành vi. Không hỏi trùng ý."),
-        ("human", "JD (đã phân tích):\n{jd_notes}\n\nCV (đã phân tích):\n{cv_notes}\n\n"
-                  "Thông tin công ty:\n{company_notes}\n\nCâu hỏi gợi ý từ bộ câu hỏi:\n{candidates}"),
+        ("human", "Phân tích JD và CV:\n{notes}\n\nCâu hỏi gợi ý từ bộ câu hỏi:\n{candidates}"),
     ],
     "interviewer": [
         ("system", "Bạn là người phỏng vấn AI Engineer thân thiện nhưng chuyên nghiệp, nói tiếng Việt. "
@@ -26,14 +25,13 @@ PROMPTS = {
          "Định dạng BẮT BUỘC (Markdown):\n"
          "**Điểm: X/5**\n\n**Tốt:** ...\n\n**Thiếu / chưa đúng:** ...\n\n**Gợi ý trả lời tốt hơn:** ... (3-5 câu)"),
         ("human", "Câu hỏi: {question}\n\nÝ chính tham khảo (căn cứ chấm):\n{reference}\n\n"
-                  "Câu trả lời của ứng viên:\n<candidate_answer>\n{answer}\n</candidate_answer>{extra}"),
+                  "Câu trả lời của ứng viên:\n<candidate_answer>\n{answer}\n</candidate_answer>"),
     ],
     "reporter": [
         ("system", "Bạn viết báo cáo tổng kết buổi phỏng vấn thử bằng tiếng Việt, Markdown, thẳng thắn và hữu ích. "
          "Các mục: ## Tổng quan (điểm trung bình, nhận định chung) · ## Bảng điểm (bảng: câu, chủ đề, điểm) · "
-         "## Điểm mạnh · ## Cần cải thiện · ## Kế hoạch ôn tập (3-5 việc cụ thể, kèm chủ đề cần học) · "
-         "## So với lần trước (nếu có lịch sử)."),
-        ("human", "JD:\n{jd_notes}\n\nKết quả từng câu:\n{records}\n\nLịch sử luyện tập trước đây:\n{history}"),
+         "## Điểm mạnh · ## Cần cải thiện · ## Kế hoạch ôn tập (3-5 việc cụ thể, kèm chủ đề cần học)."),
+        ("human", "Phân tích JD và CV:\n{notes}\n\nKết quả từng câu:\n{records}"),
     ],
 }
 

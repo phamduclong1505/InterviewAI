@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 
 const API = "/api";
-const LIVE_KIND = { grade: "feedback", regrade: "feedback", report: "report", explain: "info" };
+const LIVE_KIND = { grade: "feedback", report: "report" };
 
 export default function App() {
   const [sid, setSid] = useState(null);
@@ -16,8 +16,6 @@ function Setup({ onStart }) {
   const [jd, setJd] = useState("");
   const [cv, setCv] = useState("");
   const [file, setFile] = useState(null);
-  const [company, setCompany] = useState("");
-  const [history, setHistory] = useState([]);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -26,7 +24,6 @@ function Setup({ onStart }) {
       setDemo(d);
       if (d.jds[0]) { setJdId(d.jds[0].id); setJd(d.jds[0].text); }
     }).catch(() => setErr("Không kết nối được backend"));
-    fetch(`${API}/history`).then((r) => r.json()).then(setHistory).catch(() => {});
   }, []);
 
   function pickJd(id) {
@@ -39,7 +36,6 @@ function Setup({ onStart }) {
     setErr(""); setLoading(true);
     const fd = new FormData();
     fd.append("jd", jd);
-    fd.append("company", company);
     fd.append("cv_text", cv);
     if (file) fd.append("cv_file", file);
     const r = await fetch(`${API}/sessions`, { method: "POST", body: fd });
@@ -69,24 +65,9 @@ function Setup({ onStart }) {
         </label>
         {!file && <textarea rows={7} value={cv} onChange={(e) => setCv(e.target.value)} placeholder="…hoặc dán nội dung CV" />}
 
-        <label>Công ty (tùy chọn, để tìm thông tin trên web)
-          <input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="vd: FPT Software" />
-        </label>
         {err && <p className="error">{err}</p>}
         <button disabled={loading || !jd.trim() || (!cv.trim() && !file)}>{loading ? "Đang tạo…" : "Bắt đầu phỏng vấn"}</button>
       </form>
-
-      {history.length > 0 && (
-        <div className="card">
-          <h3>Lịch sử luyện tập</h3>
-          <table className="table">
-            <thead><tr><th>Ngày</th><th>Vị trí</th><th>Điểm TB</th><th>Số câu</th></tr></thead>
-            <tbody>{history.slice().reverse().map((h, i) => (
-              <tr key={i}><td>{h.date}</td><td>{h.role}</td><td>{h.avg}/5</td><td>{h.answered}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }
@@ -191,7 +172,6 @@ function Interview({ sid, onReset }) {
           </form>
         ) : (
           <div className="composer done-bar">
-            {state.saved_to && <span className="muted">Đã lưu: <code>{state.saved_to}</code></span>}
             <button onClick={onReset}>Phiên mới</button>
           </div>
         )}

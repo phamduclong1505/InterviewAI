@@ -1,4 +1,4 @@
-"""Bộ câu hỏi phỏng vấn (demo_data/questions.md) nạp vào vector store in-memory khi cần lần đầu."""
+"""RAG: bộ câu hỏi phỏng vấn (demo_data/questions.md) nạp vào vector store in-memory khi cần lần đầu."""
 import asyncio
 import re
 from langchain_core.documents import Document
@@ -31,3 +31,12 @@ async def get_store() -> InMemoryVectorStore:
             await store.aadd_documents(parse_bank())
             _store = store
     return _store
+
+
+async def search(query: str, k: int = 4) -> list[dict]:
+    """Tìm các mục gần nhất trong bộ câu hỏi."""
+    store = await get_store()
+    found = await store.asimilarity_search(query, k=k)
+    return [{"content": d.page_content, "source": d.metadata["source"],
+             "question": d.metadata.get("question", ""), "topic": d.metadata.get("topic", "")}
+            for d in found]

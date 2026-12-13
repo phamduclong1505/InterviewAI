@@ -12,14 +12,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 from . import config
 from .graph import STREAM_TAG, build_graph, to_json
 from .llm import text_of
-from .agents import mcp_tools
 
 PROGRESS = {  # nhãn tiến trình hiển thị trên UI
-    "guard": "Kiểm tra an toàn", "cv_agent": "Phân tích CV", "jd_agent": "Phân tích JD + tìm câu hỏi (CRAG)",
-    "company_agent": "Tìm thông tin công ty (web)", "planner": "Lập kế hoạch phỏng vấn", "ask": "Đặt câu hỏi",
-    "classify": "Hiểu tin nhắn", "grade": "Chấm điểm", "followup": "Hỏi đào sâu", "advance": "Chuyển câu",
-    "regrade": "Xem xét phản biện", "explain": "Giải thích câu hỏi", "warn": "Cảnh báo",
-    "report": "Viết báo cáo", "save": "Lưu báo cáo (MCP)", "finished": "Kết thúc",
+    "guard": "Kiểm tra an toàn", "analyze": "Phân tích CV + JD, tìm câu hỏi (RAG)",
+    "planner": "Lập kế hoạch phỏng vấn", "ask": "Đặt câu hỏi", "classify": "Hiểu tin nhắn",
+    "grade": "Chấm điểm", "advance": "Chuyển câu", "report": "Viết báo cáo",
 }
 
 
@@ -28,7 +25,7 @@ def public(values: dict) -> dict:
     return {"phase": values.get("phase"), "plan": values.get("plan", []), "idx": values.get("idx", 0),
             "records": [{k: r[k] for k in ("topic", "question", "score")} for r in values.get("records", [])],
             "messages": values.get("messages", []), "flags": values.get("flags", []),
-            "report": values.get("report", ""), "saved_to": values.get("saved_to")}
+            "report": values.get("report", "")}
 
 
 class RunManager:
@@ -106,7 +103,7 @@ async def demo():
 
 
 @app.post("/sessions")
-async def create_session(jd: str = Form(...), company: str = Form(""), cv_text: str = Form(""),
+async def create_session(jd: str = Form(...), cv_text: str = Form(""),
                          cv_file: UploadFile | None = File(None)):
     cv = cv_text
     if cv_file is not None and cv_file.filename:
@@ -117,7 +114,7 @@ async def create_session(jd: str = Form(...), company: str = Form(""), cv_text: 
     if not cv.strip() or not jd.strip():
         raise HTTPException(400, "Cần CV và JD")
     sid = str(uuid.uuid4())
-    app.state.runs.submit(sid, {"cv": cv[:20000], "jd": jd[:8000], "company": company[:200], "phase": "setup"})
+    app.state.runs.submit(sid, {"cv": cv[:20000], "jd": jd[:8000], "phase": "setup"})
     return {"session_id": sid}
 
 
@@ -139,7 +136,3 @@ async def send_message(sid: str, body: MessageIn):
 async def stream(sid: str):
     return EventSourceResponse(app.state.runs.stream(sid))
 
-
-@app.get("/history")
-async def history():
-    return await mcp_tools.load_history()
