@@ -74,7 +74,7 @@ function Setup({ onStart }) {
 
 /* ---------------- Phỏng vấn ---------------- */
 function Interview({ sid, onReset }) {
-  const [state, setState] = useState({ messages: [], plan: [], records: [], idx: 0, phase: "setup", flags: [] });
+  const [state, setState] = useState({ messages: [], plan: [], records: [], idx: 0, phase: "setup" });
   const [live, setLive] = useState([]);       // các bubble đang stream: {node, text}
   const [steps, setSteps] = useState([]);     // tiến trình node của lượt hiện tại
   const [busy, setBusy] = useState(true);
@@ -148,7 +148,6 @@ function Interview({ sid, onReset }) {
           {steps.map((s, i) => <li key={i}>{busy && i === steps.length - 1 ? "⏳" : "✓"} {s.label}</li>)}
           {!steps.length && <li className="muted">—</li>}
         </ul>
-        {state.flags?.length > 0 && <div className="flags">{state.flags.map((f, i) => <p key={i}>⚠️ {f}</p>)}</div>}
       </aside>
 
       <main className="card chat">

@@ -14,7 +14,7 @@ from .graph import STREAM_TAG, build_graph, to_json
 from .llm import text_of
 
 PROGRESS = {  # nhãn tiến trình hiển thị trên UI
-    "guard": "Kiểm tra an toàn", "analyze": "Phân tích CV + JD, tìm câu hỏi (RAG)",
+    "intake": "Nhận tin nhắn", "analyze": "Phân tích CV + JD, tìm câu hỏi (RAG)",
     "planner": "Lập kế hoạch phỏng vấn", "ask": "Đặt câu hỏi", "classify": "Hiểu tin nhắn",
     "grade": "Chấm điểm", "advance": "Chuyển câu", "report": "Viết báo cáo",
 }
@@ -24,7 +24,7 @@ def public(values: dict) -> dict:
     """Phần state gửi cho UI."""
     return {"phase": values.get("phase"), "plan": values.get("plan", []), "idx": values.get("idx", 0),
             "records": [{k: r[k] for k in ("topic", "question", "score")} for r in values.get("records", [])],
-            "messages": values.get("messages", []), "flags": values.get("flags", []),
+            "messages": values.get("messages", []),
             "report": values.get("report", "")}
 
 

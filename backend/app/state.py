@@ -37,7 +37,6 @@ class State(TypedDict, total=False):
     # lượt hiện tại
     message: str           # tin nhắn người dùng vừa gửi
     intent: str
-    flags: list[str]
     # phân tích
     notes: str              # phân tích CV + JD
     candidates: list[dict]  # câu hỏi gợi ý lấy từ bộ câu hỏi bằng RAG
