@@ -1,12 +1,16 @@
-"""RAG: bộ câu hỏi phỏng vấn (demo_data/questions.md) nạp vào vector store in-memory khi cần lần đầu."""
+"""RAG: bộ câu hỏi phỏng vấn (demo_data/questions.md) lưu trong vector DB Chroma trên đĩa.
+
+Lần đầu (hoặc khi questions.md thay đổi) mới gọi API embedding để nạp lại; các lần khởi động sau dùng lại dữ liệu đã lưu.
+"""
 import asyncio
+import hashlib
 import re
+from langchain_chroma import Chroma
 from langchain_core.documents import Document
-from langchain_core.vectorstores import InMemoryVectorStore
 from .. import config
 from ..llm import get_embeddings
 
-_store: InMemoryVectorStore | None = None
+_store: Chroma | None = None
 _lock = asyncio.Lock()
 
 
@@ -23,20 +27,37 @@ def parse_bank(path: str = config.QUESTION_BANK) -> list[Document]:
     return docs
 
 
-async def get_store() -> InMemoryVectorStore:
+def _bank_hash(path: str = config.QUESTION_BANK) -> str:
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read() + config.EMBEDDING_MODEL.encode()).hexdigest()[:16]
+
+
+def _open_store() -> Chroma:
+    store = Chroma(collection_name=config.CHROMA_COLLECTION, embedding_function=get_embeddings(),
+                   persist_directory=config.CHROMA_DIR, collection_metadata={"hnsw:space": "cosine"})
+    h = _bank_hash()
+    if not store.get(where={"bank_hash": h}, limit=1)["ids"]:
+        # Chưa nạp, hoặc questions.md / model embedding đã đổi: nạp lại từ đầu.
+        store.reset_collection()
+        docs = parse_bank()
+        for d in docs:
+            d.metadata["bank_hash"] = h
+        store.add_documents(docs, ids=[d.metadata["source"] for d in docs])
+    return store
+
+
+async def get_store() -> Chroma:
     global _store
     async with _lock:
         if _store is None:
-            store = InMemoryVectorStore(get_embeddings())
-            await store.aadd_documents(parse_bank())
-            _store = store
+            _store = await asyncio.to_thread(_open_store)
     return _store
 
 
 async def search(query: str, k: int = 4) -> list[dict]:
     """Tìm các mục gần nhất trong bộ câu hỏi."""
     store = await get_store()
-    found = await store.asimilarity_search(query, k=k)
+    found = await asyncio.to_thread(store.similarity_search, query, k=k)
     return [{"content": d.page_content, "source": d.metadata["source"],
              "question": d.metadata.get("question", ""), "topic": d.metadata.get("topic", "")}
             for d in found]

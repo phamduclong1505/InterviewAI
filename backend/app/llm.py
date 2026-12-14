@@ -4,19 +4,15 @@ from langchain.embeddings import init_embeddings
 from . import config
 
 
-def _extra(model: str) -> dict:
-    return {"base_url": config.OLLAMA_BASE_URL} if model.startswith("ollama:") else {}
-
-
 @lru_cache
 def get_llm(fast: bool = False, temperature: float = 0):
     model = config.FAST_LLM_MODEL if fast else config.LLM_MODEL
-    return init_chat_model(model, temperature=temperature, **_extra(model))
+    return init_chat_model(model, temperature=temperature)
 
 
 @lru_cache
 def get_embeddings():
-    return init_embeddings(config.EMBEDDING_MODEL, **_extra(config.EMBEDDING_MODEL))
+    return init_embeddings(config.EMBEDDING_MODEL)
 
 
 def text_of(msg) -> str:
