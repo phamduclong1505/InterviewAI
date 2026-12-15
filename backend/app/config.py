@@ -18,3 +18,4 @@ CHROMA_DIR = os.getenv("CHROMA_DIR", os.path.join(BASE_DIR, "chroma_db"))
 CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "question_bank")
 
 NUM_QUESTIONS = int(os.getenv("NUM_QUESTIONS", "5"))
+STATIC_DIR = os.getenv("STATIC_DIR", os.path.join(BASE_DIR, "static"))
