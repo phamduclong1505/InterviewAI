@@ -1,10 +1,36 @@
-# InterviewAI
+<p align="center">
+  <img src="frontend/public/logo.svg" alt="Logo InterviewAI" width="80" />
+</p>
 
-Luyện phỏng vấn thử vị trí AI/ML. Bạn đưa CV và mô tả công việc (JD); hệ thống phân tích, lập kế hoạch câu hỏi, phỏng vấn qua chat, chấm điểm từng câu kèm gợi ý, rồi viết báo cáo tổng kết. Model gọi qua API (mặc định Google Gemini free tier), bộ câu hỏi lưu trong vector DB Chroma.
+<h1 align="center">InterviewAI</h1>
+
+<p align="center">Ứng dụng luyện phỏng vấn thử cho vị trí AI/ML</p>
+
+InterviewAI đọc CV và mô tả công việc (JD) của bạn, lập kế hoạch câu hỏi, phỏng vấn qua chat, chấm điểm từng câu rồi viết báo cáo tổng kết. Giao diện và nội dung phỏng vấn bằng tiếng Việt.
+
+## Tính năng
+
+- **Hỏi sát CV và JD:** mỗi buổi mặc định 5 câu, gồm câu kỹ thuật, câu về dự án trong CV và câu hành vi.
+- **Chấm từng câu:** thang điểm 1–5, kèm điểm tốt, phần còn thiếu và gợi ý trả lời tốt hơn.
+- **Báo cáo cuối buổi:** bảng điểm, điểm mạnh, phần cần cải thiện và kế hoạch ôn tập.
+- **Phản hồi trực tiếp:** câu hỏi, nhận xét và báo cáo hiện dần từng chữ, có hiển thị bước đang chạy.
+- **Nhận nhiều dạng CV:** PDF, TXT, MD (tối đa 5 MB) hoặc dán nội dung. Có sẵn 2 JD và 1 CV mẫu để thử nhanh.
+
+## Công nghệ
+
+| Phần | Công nghệ |
+|---|---|
+| Frontend | React 18, Vite 5 |
+| Backend | Python 3.12, FastAPI, Server-Sent Events (SSE) |
+| Luồng AI | LangGraph, LangChain |
+| Model | Google Gemini (mặc định), đổi được qua biến môi trường |
+| Vector DB | Chroma |
+
+## Cách hoạt động
+
+Mỗi tin nhắn của người dùng là một lần chạy graph trên cùng một thread. Trạng thái phiên do checkpointer `InMemorySaver` giữ.
 
 ```
-Mỗi tin nhắn = một lần chạy graph trên cùng thread (InMemorySaver giữ state).
-
 intake ─┬─ setup:     analyze → planner → ask
         ├─ interview: classify ─┬─ answer → grade → advance → ask | report
         │                       ├─ skip   → advance
@@ -12,60 +38,58 @@ intake ─┬─ setup:     analyze → planner → ask
         └─ done:      END
 ```
 
-| Kỹ thuật | Ở đâu | Dùng để |
-|---|---|---|
-| Workflow LangGraph | `app/graph.py` | State + reducer, conditional edges, checkpointer: analyze, planner, interviewer, grader, reporter |
-| RAG + vector DB | `app/rag/store.py` | Chroma lưu ra đĩa (`backend/chroma_db/`), embedding Gemini. Tìm câu hỏi hợp JD trong bộ câu hỏi; lấy ý chính làm căn cứ chấm |
-| Structured output | `app/graph.py` (planner) | Kế hoạch phỏng vấn dạng Pydantic |
-| Streaming SSE | `app/main.py` → `frontend/src/App.jsx` | Câu hỏi, nhận xét, báo cáo hiện dần từng chữ; tiến trình từng node |
-| Eval | `evals/run_eval.py` | Đo độ chính xác và ổn định của người chấm trên câu trả lời có điểm chuẩn (trace lên LangSmith nếu bật) |
+| Node | Nhiệm vụ |
+|---|---|
+| `analyze` | Phân tích CV và JD, tìm câu hỏi phù hợp trong bộ câu hỏi (RAG) |
+| `planner` | Lập kế hoạch phỏng vấn bằng structured output (Pydantic) |
+| `ask` | Đặt câu hỏi tiếp theo |
+| `classify` | Phân loại tin nhắn: trả lời, bỏ qua hay kết thúc |
+| `grade` | Chấm câu trả lời dựa trên ý chính lấy từ bộ câu hỏi |
+| `advance` | Chuyển sang câu tiếp theo |
+| `report` | Viết báo cáo tổng kết |
 
-## Chạy
+## Chạy trên máy
+
+Cần Python 3.12, Node.js 20 và [Google AI Studio API key](https://aistudio.google.com/apikey).
 
 ```bash
-# 1. Backend
+# Backend: http://localhost:8000
 cd backend
-cp .env.example .env        # điền GOOGLE_API_KEY (miễn phí: https://aistudio.google.com/apikey)
-python -m venv .venv && .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
+cp .env.example .env              # rồi điền GOOGLE_API_KEY
+python -m venv .venv
+source .venv/bin/activate         # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python run.py                                        # http://localhost:8000
-
-# 2. Frontend
-cd ../frontend
-npm install && npm run dev                           # http://localhost:5173
+python run.py
 ```
 
-Eval người chấm: `cd backend && python -m evals.run_eval`
+```bash
+# Frontend: http://localhost:5173 (mở terminal khác)
+cd frontend
+npm install
+npm run dev
+```
 
-## Deploy riêng frontend và backend (Render)
+Các biến cấu hình khác (model, số câu hỏi, Chroma, LangSmith) có chú thích trong [`backend/.env.example`](backend/.env.example). Tài liệu API: http://localhost:8000/docs.
 
-1. **Backend**: New → Web Service, Root Directory `backend`, Runtime Docker. Đặt các biến trong `backend/.env.example` (bắt buộc `GOOGLE_API_KEY`).
-2. **Frontend**: New → Static Site, Root Directory `frontend`, Build Command `npm ci && npm run build`, Publish Directory `dist`.
-   Đặt `VITE_API_URL=https://<backend>.onrender.com` (không thêm `/api`). Đổi biến này thì phải build lại.
+## Deploy lên Render
 
-## Dùng thử
+Tạo hai service từ cùng một repo:
 
-1. Chọn JD mẫu (AI Engineer Junior / ML Engineer) hoặc dán JD; bấm **Dùng CV mẫu** hoặc tải CV (PDF/TXT/MD).
-2. **Bắt đầu phỏng vấn**: cột trái hiện tiến trình phân tích, rồi kế hoạch câu hỏi.
-3. Trả lời trong chat; bấm **Bỏ qua** / **Kết thúc** khi cần.
-4. Hết câu hỏi: báo cáo tổng kết stream ra.
+| | Backend | Frontend |
+|---|---|---|
+| Loại | Web Service (Docker) | Static Site |
+| Root Directory | `backend` | `frontend` |
+| Build Command | | `npm ci && npm run build` |
+| Publish Directory | | `dist` |
+| Biến môi trường | `GOOGLE_API_KEY` | `VITE_API_URL=https://<backend>.onrender.com` |
 
-## Dữ liệu
+Đổi `VITE_API_URL` thì phải deploy lại frontend.
 
-- `backend/demo_data/questions.md`: bộ câu hỏi AI/ML/LLM kèm ý chính (thêm câu hỏi bằng cách thêm mục `## [chủ đề] câu hỏi`).
-- `backend/demo_data/demo.json`: 2 JD mẫu và 1 CV mẫu.
-- `backend/demo_data/eval_answers.json`: câu trả lời mẫu có điểm chuẩn cho eval.
+## Đánh giá người chấm
 
-## API
+`cd backend && python -m evals.run_eval`: so điểm AI chấm với điểm chuẩn, đo độ ổn định và khả năng chống thao túng điểm.
 
-- `GET /demo`: JD và CV mẫu
-- `POST /sessions` (multipart: `jd`, `cv_text?`, `cv_file?`) → `{session_id}`
-- `POST /sessions/{id}/message {text}`
-- `GET /sessions/{id}/stream` (SSE): `node`, `token`, `done`, `error`
+## Giới hạn
 
-## Ghi chú
-
-- State phiên lưu trong RAM: khởi động lại server là mất phiên. Vector DB thì giữ lại trên đĩa.
-- Lần chạy đầu gọi API embedding để nạp `questions.md` vào Chroma; sửa file này (hoặc đổi `EMBEDDING_MODEL`) thì tự nạp lại.
-- Đổi provider chỉ cần sửa `.env` (`LLM_MODEL=groq:...`, `openai:...`) và cài package `langchain-<provider>` tương ứng.
-- Free tier có giới hạn số request/phút; nếu gặp lỗi 429 thì đợi một lát hoặc dùng `FAST_LLM_MODEL` nhẹ hơn.
+- Phiên phỏng vấn lưu trong RAM, khởi động lại backend là mất.
+- API chưa có đăng nhập và mở CORS cho mọi domain.
