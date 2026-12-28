@@ -2,12 +2,10 @@
 import asyncio
 import io
 import json
-import os
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 from langgraph.checkpoint.memory import InMemorySaver
@@ -137,21 +135,3 @@ async def send_message(sid: str, body: MessageIn):
 @app.get("/sessions/{sid}/stream")
 async def stream(sid: str):
     return EventSourceResponse(app.state.runs.stream(sid))
-
-
-
-class _StripApiPrefix:
-    """Bản deploy: frontend gọi /api/..., giống proxy của Vite khi dev."""
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and scope["path"].startswith("/api/"):
-            scope = dict(scope, path=scope["path"][4:])
-        await self.app(scope, receive, send)
-
-
-app.add_middleware(_StripApiPrefix)
-
-if os.path.isdir(config.STATIC_DIR):  # có frontend đã build -> phục vụ luôn
-    app.mount("/", StaticFiles(directory=config.STATIC_DIR, html=True), name="static")

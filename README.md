@@ -37,6 +37,12 @@ npm install && npm run dev                           # http://localhost:5173
 
 Eval người chấm: `cd backend && python -m evals.run_eval`
 
+## Deploy riêng frontend và backend (Render)
+
+1. **Backend**: New → Web Service, Root Directory `backend`, Runtime Docker. Đặt các biến trong `backend/.env.example` (bắt buộc `GOOGLE_API_KEY`).
+2. **Frontend**: New → Static Site, Root Directory `frontend`, Build Command `npm ci && npm run build`, Publish Directory `dist`.
+   Đặt `VITE_API_URL=https://<backend>.onrender.com` (không thêm `/api`). Đổi biến này thì phải build lại.
+
 ## Dùng thử
 
 1. Chọn JD mẫu (AI Engineer Junior / ML Engineer) hoặc dán JD; bấm **Dùng CV mẫu** hoặc tải CV (PDF/TXT/MD).

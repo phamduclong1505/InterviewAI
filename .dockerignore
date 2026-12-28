@@ -1,9 +1,0 @@
-**/node_modules
-**/dist
-**/.venv
-**/.env
-**/__pycache__
-backend/workspace
-backend/chroma_db
-.git
-.playwright-mcp

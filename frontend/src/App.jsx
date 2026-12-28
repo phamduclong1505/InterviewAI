@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 
-const API = "/api";
+// Deploy riêng: VITE_API_URL là địa chỉ backend. Không đặt thì gọi /api qua proxy của Vite (dev).
+const API = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
 const LIVE_KIND = { grade: "feedback", report: "report" };
 // Backend báo mỗi node khi đã chạy XONG, nên việc đang chờ được suy ra từ node vừa xong.
 const WAITING = {
